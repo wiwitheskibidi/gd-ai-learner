@@ -2,6 +2,7 @@
 // over the level you are on, dying, respawning and improving every attempt.
 
 #include <Geode/Geode.hpp>
+#include "compat.hpp"
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
@@ -302,7 +303,7 @@ struct Agent {
 
     // ---- persistence ----
 
-    static std::filesystem::path dir() { return Mod::get()->getSaveDir(); }
+    static std::filesystem::path dir() { return toStdPath(Mod::get()->getSaveDir()); }
     std::filesystem::path file(char const* ext) const {
         return dir() / fmt::format("level_{}.{}", levelID, ext);
     }
@@ -454,7 +455,7 @@ struct Agent {
 
 static Agent g_ai;
 
-static std::filesystem::path exportDir() { return dirs::getGeodeDir() / "ai-export"; }
+static std::filesystem::path exportDir() { return toStdPath(dirs::getGeodeDir()) / "ai-export"; }
 
 // Copies every saved AI file between the mod's save folder and a folder the
 // user can reach with a file manager.

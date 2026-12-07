@@ -3,6 +3,7 @@
 // key is set in the mod settings, and an offline keyword-based generator otherwise.
 
 #include <Geode/Geode.hpp>
+#include "compat.hpp"
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/web.hpp>
@@ -245,7 +246,7 @@ Result<std::vector<GenObj>> askClaude(std::string const& key, std::string const&
         req.header("anthropic-beta", "server-side-fallback-2026-07-01");
         body["fallbacks"] = "default";
     }
-    req.timeout(std::chrono::seconds(300));
+    req.timeout(timeoutSecs(300));
     req.bodyJSON(body);
 
     auto res = req.postSync("https://api.anthropic.com/v1/messages");
@@ -347,7 +348,7 @@ Result<std::vector<GenObj>> askOpenAICompatible(Provider const& p, std::string c
         geode::utils::web::WebRequest req;
         req.header("Authorization", "Bearer " + p.key);
         req.header("content-type", "application/json");
-        req.timeout(std::chrono::seconds(300));
+        req.timeout(timeoutSecs(300));
         req.bodyJSON(body);
         return req.postSync(p.url + "/chat/completions");
     };
@@ -396,7 +397,7 @@ Result<std::vector<GenObj>> askOllama(Provider const& p, std::string const& prom
         geode::utils::web::WebRequest req;
         req.header("content-type", "application/json");
         // big local models running on a CPU can take many minutes
-        req.timeout(std::chrono::seconds(3600));
+        req.timeout(timeoutSecs(3600));
         req.bodyJSON(body);
         return req.postSync(base + "/api/chat");
     };
@@ -463,7 +464,7 @@ class AIBuildLayer : public CCLayerColor {
     static inline AIBuildLayer* s_open = nullptr;
     static inline bool s_busy = false;
 
-    static ButtonSprite* small(char const* text, bool on) {
+    static ButtonSprite* smallButton(char const* text, bool on) {
         return ButtonSprite::create(text, 120, true, "goldFont.fnt", on ? "GJ_button_02.png" : "GJ_button_04.png", 28.f, 0.6f);
     }
 
@@ -520,7 +521,7 @@ public:
         menu->setPosition(c);
         this->addChild(menu);
 
-        m_replaceBtn = CCMenuItemSpriteExtra::create(small("Add to level", false), this, menu_selector(AIBuildLayer::onReplace));
+        m_replaceBtn = CCMenuItemSpriteExtra::create(smallButton("Add to level", false), this, menu_selector(AIBuildLayer::onReplace));
         m_replaceBtn->setPosition({-110.f, -30.f});
         menu->addChild(m_replaceBtn);
 
@@ -548,7 +549,7 @@ public:
 
     void onReplace(CCObject*) {
         m_replace = !m_replace;
-        m_replaceBtn->setNormalImage(small(m_replace ? "Replace level" : "Add to level", m_replace));
+        m_replaceBtn->setNormalImage(smallButton(m_replace ? "Replace level" : "Add to level", m_replace));
     }
 
     static void finish(std::vector<GenObj> const& objs, bool replace, std::string const& note) {
