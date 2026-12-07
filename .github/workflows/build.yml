@@ -1,4 +1,4 @@
-name: Build GD AI Learner APK
+name: Build GD AI Learner (Android APK + PC mod)
 
 on:
   workflow_dispatch:
@@ -32,12 +32,44 @@ jobs:
           combine: true
           target: ${{ matrix.target }}
 
+  pc:
+    name: Mod (Windows, Geode 6)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "::add-matcher::.github/clang-matcher.json"
+        shell: bash
+      # The PC runs Geode 6.1.0 on Geometry Dash 2.2091; Android stays on Geode 5.11.2 / 2.2081.
+      - name: Target Geode 6 / GD 2.2091
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          p = 'mod/mod.json'
+          m = json.load(open(p))
+          m['geode'] = '6.1.0'
+          m['gd'] = {'win': '2.2091'}
+          json.dump(m, open(p, 'w'), indent='	')
+          PY
+      - uses: geode-sdk/build-geode-mod@main
+        id: build
+        with:
+          path: mod
+          sdk: v6.1.0
+          # the exact bindings commit Geode 6.1.0 was released with
+          bindings: geode-sdk/bindings
+          bindings-ref: c6ebc0888048bebfb55dabb91b9676604317208e
+          configure-args: -DSKIP_BUILDING_CODEGEN=OFF
+          combine: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-mod
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+
   apk:
     name: Build APK
     runs-on: ubuntu-24.04
     needs: mod
-    permissions:
-      contents: write   # to publish the APK as a release
     steps:
       - uses: actions/checkout@v4
       - run: echo "::add-matcher::.github/clang-matcher.json"
@@ -77,16 +109,33 @@ jobs:
           name: gd-ai-learner-apk
           path: gd-ai-learner.apk
 
-      # Every build on main becomes a public release, so the newest APK is always at
-      # https://github.com/<owner>/<repo>/releases/latest/download/gd-ai-learner.apk
+  release:
+    name: Publish release
+    runs-on: ubuntu-24.04
+    needs: [apk, pc]
+    # publish whenever the APK built, even if the PC mod failed
+    if: always() && needs.apk.result == 'success' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gd-ai-learner-apk
+      - uses: actions/download-artifact@v4
+        if: needs.pc.result == 'success'
+        with:
+          name: pc-mod
+          path: pc
+      # Every build on main becomes a public release, so the newest files are always at
+      # https://github.com/<owner>/<repo>/releases/latest/download/<file>
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" gd-ai-learner.apk \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "GD AI Learner build ${{ github.run_number }}" \
-            --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)" \
-            --latest
+          files=(gd-ai-learner.apk)
+          if ls pc/*.geode >/dev/null 2>&1; then
+            cp pc/*.geode william.gd-ai-learner-pc.geode
+            files+=(william.gd-ai-learner-pc.geode)
+          fi
+          gh release create "build-${{ github.run_number }}" "${files[@]}"             --repo "${{ github.repository }}"             --target "${{ github.sha }}"             --title "GD AI Learner build ${{ github.run_number }}"             --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)"             --latest

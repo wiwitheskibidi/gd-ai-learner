@@ -293,8 +293,14 @@ Provider currentProvider() {
     }
     p.key = mod->getSettingValue<std::string>("other-api-key");
     if (choice == "Ollama (this PC)") {
+#ifdef GEODE_IS_ANDROID
         // BlueStacks (like the Android emulator) reaches the host PC at 10.0.2.2.
-        p = {"Ollama", "http://10.0.2.2:11434/v1", "qwen3.8:27b", p.key.empty() ? "ollama" : p.key};
+        constexpr char const* OLLAMA_URL = "http://10.0.2.2:11434/v1";
+#else
+        // on the PC itself Ollama is local
+        constexpr char const* OLLAMA_URL = "http://127.0.0.1:11434/v1";
+#endif
+        p = {"Ollama", OLLAMA_URL, "qwen3.8:27b", p.key.empty() ? "ollama" : p.key};
         p.needsKey = false;
         p.local = true;
     }
